@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Conferidor Mega-Sena</title>
+    <script src="https://jsdelivr.net"></script>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f7f6; color: #333; max-width: 500px; margin: 10px auto; padding: 12px; }
+        h2 { color: #209869; text-align: center; margin-bottom: 15px; }
+        .card { background: white; padding: 16px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 16px; }
+        .dezenas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }
+        .dezenas input { width: 100%; height: 42px; text-align: center; font-size: 16px; font-weight: bold; border: 2px solid #209869; border-radius: 8px; box-sizing: border-box; }
+        button { background: #209869; color: white; border: none; padding: 14px; font-size: 16px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
+        .bilhete { border-left: 4px solid #209869; padding: 10px; margin-top: 12px; background: #f9fdfb; }
+        .bola { display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: #e0e0e0; margin: 2px; font-weight: bold; font-size: 13px; }
+        .acerto { background: #209869; color: white; }
+        #status { text-align: center; font-weight: bold; color: #d97706; margin-top: 10px; font-size: 14px; }
+    </style>
+</head>
+<body>
+    <h2>Conferidor Mega-Sena</h2>
+    <div class="card">
+        <strong>1. Digite os 6 números sorteados:</strong>
+        <div class="dezenas">
+            <input type="number" id="n1" min="1" max="60" placeholder="01">
+            <input type="number" id="n2" min="1" max="60" placeholder="02">
+            <input type="number" id="n3" min="1" max="60" placeholder="03">
+            <input type="number" id="n4" min="1" max="60" placeholder="04">
+            <input type="number" id="n5" min="1" max="60" placeholder="05">
+            <input type="number" id="n6" min="1" max="60" placeholder="06">
+        </div>
+        <strong>2. Escolha as fotos da galeria:</strong>
+        <input type="file" id="fotos" accept="image/*" multiple style="margin: 12px 0; width: 100%;">
+        <button onclick="conferir()">Conferir Bilhetes Agora</button>
+        <div id="status"></div>
+    </div>
+    <div id="resultados"></div>
+
+    <script>
+        function tratarFoto(file) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                    const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                    const d = imgData.data;
+                    for (let i = 0; i < d.length; i += 4) {
+                        const cinza = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                        const cor = cinza < 135 ? 0 : 255;
+                        d[i] = d[i + 1] = d[i + 2] = cor;
+                    }
+                    ctx.putImageData(imgData, 0, 0);
+                    resolve(canvas.toDataURL('image/png'));
+                };
+                img.src = URL.createObjectURL(file);
+            });
+        }
+
+        async function conferir() {
+            const sorteados = [1,2,3,4,5,6].map(i => Number(document.getElementById('n'+i).value)).filter(n => n >= 1 && n <= 60);
+            if (sorteados.length !== 6) return alert("Preencha os 6 números sorteados (01 a 60).");
+            
+            const fotos = document.getElementById('fotos').files;
+            if (!fotos.length) return alert("Selecione pelo menos uma foto.");
+
+            const status = document.getElementById('status');
+            const res = document.getElementById('resultados');
+            res.innerHTML = '';
+            const regex = /(?:[A-J]\s*)?(\d{2})\s+(\d{2})\s+(\d{2})\s+(\d{2})\s+(\d{2})\s+(\d{2})/g;
+
+            for (let i = 0; i < fotos.length; i++) {
+                status.innerText = `Lendo foto ${i + 1} de ${fotos.length}...`;
+                const imgLimpa = await tratarFoto(fotos[i]);
+                const { data: { text } } = await Tesseract.recognize(imgLimpa, 'por');
+
+                const div = document.createElement('div');
+                div.className = 'card bilhete';
+                div.innerHTML = `<strong>Bilhete ${i + 1}</strong><br><br>`;
+
+                let achou = false, m;
+                const limpo = text.toUpperCase().replace(/[^A-J0-9\s\n]/g, ' ');
+                while ((m = regex.exec(limpo)) !== null) {
+                    achou = true;
+                    const nums = [m[1], m[2], m[3], m[4], m[5], m[6]].map(Number);
+                    let acertos = 0, bolas = '';
+                    nums.forEach(n => {
+                        const ok = sorteados.includes(n);
+                        if (ok) acertos++;
+                        bolas += `<span class="bola ${ok ? 'acerto' : ''}">${n < 10 ? '0'+n : n}</span>`;
+                    });
+                    div.innerHTML += `<div style="margin-bottom:8px;">${bolas} — <strong>${acertos} acerto(s)</strong></div>`;
+                }
+                if (!achou) div.innerHTML += `<span style="color:#c0392b;">Não consegui ler. Tire a foto mais reta e clara.</span>`;
+                res.appendChild(div);
+            }
+            status.innerText = "Pronto!";
+        }
+    </script>
+</body>
+</html>
