@@ -49,7 +49,6 @@
     <div id="resultados"></div>
 
     <script>
-        // Carrega o leitor de imagens sem risco de link cortado
         const scriptOCR = document.createElement('script');
         scriptOCR.src = ['https:/', 'cdn.jsdelivr.net', 'npm', 'tesseract.js@5', 'dist', 'tesseract.min.js'].join('/');
         document.head.appendChild(scriptOCR);
@@ -60,7 +59,7 @@
             info.innerText = 'Buscando resultado oficial...';
 
             const url1 = ['https:/', 'api.guidi.dev.br', 'loteria', 'megasena', conc || 'ultimo'].join('/');
-            const url2 = ['https:/', 'loteriascaixa-api.herokuapp.com', 'api', 'megasena', conc || 'latest'].join('/');
+            const url2 = ['https:/', 'https://herokuapp.com', 'api', 'megasena', conc || 'latest'].join('/');
 
             try {
                 let resp = await fetch(url1);
@@ -84,7 +83,6 @@
 
         window.onload = () => buscarSorteio();
 
-        // Filtro inteligente: usa canal vermelho (apaga marca d'água azul) e ajusta luz automática
         function prepararFoto(file) {
             return new Promise((resolve) => {
                 const img = new Image();
@@ -99,10 +97,9 @@
                     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                     const d = imgData.data;
 
-                    // Descobre o ponto mais escuro e o mais claro da foto para compensar sombras
                     let min = 255, max = 0;
                     for (let i = 0; i < d.length; i += 4) {
-                        const r = d[i]; // Canal vermelho ignora o azul claro do papel
+                        const r = d[i];
                         if (r < min) min = r;
                         if (r > max) max = r;
                     }
@@ -119,11 +116,20 @@
             });
         }
 
+        function corrigirDezena(num) {
+            // Se o OCR ler 72, 75, etc., corrige o '7' inicial para '1' (12, 15)
+            if (num >= 70 && num <= 79) return num - 60;
+            // Se ler 80..89, corrige o '8' para '3' ou '0'
+            if (num >= 80 && num <= 89) return num - 50;
+            // Se ler 90..99, corrige o '9' para '4' ou '5'
+            if (num >= 90 && num <= 99) return num - 40;
+            return num;
+        }
+
         function extrairJogos(texto) {
             const jogos = [];
             const linhas = texto.toUpperCase().split('\n');
             for (let linha of linhas) {
-                // Corrige letras que o leitor confunde com números
                 let limpa = linha
                     .replace(/^[A-J]\s+/, '')
                     .replace(/[OQ]/g, '0')
@@ -135,8 +141,7 @@
 
                 const pares = limpa.match(/\b\d{2}\b/g);
                 if (pares && pares.length >= 6) {
-                    const seis = pares.slice(0, 6).map(Number);
-                    // Aceita a linha se pelo menos 5 números estiverem entre 01 e 60
+                    const seis = pares.slice(0, 6).map(n => corrigirDezena(Number(n)));
                     const validos = seis.filter(n => n >= 1 && n <= 60);
                     if (validos.length >= 5) jogos.push(seis);
                 }
