@@ -4,54 +4,112 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Conferidor Mega-Sena</title>
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         body { font-family: Arial, sans-serif; background: #f4f7f6; color: #333; max-width: 500px; margin: 10px auto; padding: 12px; }
-        h2 { color: #209869; text-align: center; margin-bottom: 15px; }
+        h2 { color: #209869; text-align: center; margin-bottom: 12px; }
         .card { background: white; padding: 16px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); margin-bottom: 16px; }
-        .dezenas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 12px 0; }
-        .dezenas input { width: 100%; height: 42px; text-align: center; font-size: 16px; font-weight: bold; border: 2px solid #209869; border-radius: 8px; box-sizing: border-box; }
-        button { background: #209869; color: white; border: none; padding: 14px; font-size: 16px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
-        .bilhete { border-left: 4px solid #209869; padding: 10px; margin-top: 12px; background: #f9fdfb; }
-        .bola { display: inline-block; width: 28px; height: 28px; line-height: 28px; text-align: center; border-radius: 50%; background: #e0e0e0; margin: 2px; font-weight: bold; font-size: 13px; }
-        .acerto { background: #209869; color: white; }
+        .concurso-box { display: flex; gap: 8px; margin: 8px 0; }
+        .concurso-box input { width: 120px; padding: 8px; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; }
+        .btn-mini { background: #187a53; color: white; border: none; padding: 8px 12px; border-radius: 6px; font-size: 13px; font-weight: bold; cursor: pointer; }
+        #info-sorteio { font-size: 13px; color: #187a53; margin-bottom: 8px; font-weight: bold; }
+        .dezenas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 16px; }
+        .dezenas input { width: 100%; height: 42px; text-align: center; font-size: 16px; font-weight: bold; border: 2px solid #209869; border-radius: 8px; box-sizing: border-box; background: #f0fdf4; }
+        .btn-principal { background: #209869; color: white; border: none; padding: 14px; font-size: 16px; border-radius: 8px; width: 100%; font-weight: bold; cursor: pointer; }
+        .bilhete { border-left: 4px solid #209869; padding: 12px; margin-top: 12px; background: #f9fdfb; }
+        .linha-jogo { display: flex; align-items: center; gap: 4px; margin-bottom: 8px; flex-wrap: wrap; }
+        .num-lido { width: 34px; height: 34px; text-align: center; border-radius: 50%; border: 1px solid #bbb; background: #eee; font-weight: bold; font-size: 13px; }
+        .acerto { background: #209869 !important; color: white !important; border-color: #187a53 !important; }
+        .premio { background: #fef08a; padding: 2px 6px; border-radius: 4px; color: #854d0e; }
         #status { text-align: center; font-weight: bold; color: #d97706; margin-top: 10px; font-size: 14px; }
     </style>
 </head>
 <body>
     <h2>Conferidor Mega-Sena</h2>
     <div class="card">
-        <strong>1. Digite os 6 números sorteados:</strong>
-        <div class="dezenas">
-            <input type="number" id="n1" min="1" max="60" placeholder="01">
-            <input type="number" id="n2" min="1" max="60" placeholder="02">
-            <input type="number" id="n3" min="1" max="60" placeholder="03">
-            <input type="number" id="n4" min="1" max="60" placeholder="04">
-            <input type="number" id="n5" min="1" max="60" placeholder="05">
-            <input type="number" id="n6" min="1" max="60" placeholder="06">
+        <strong>1. Resultado Oficial (Automático):</strong>
+        <div class="concurso-box">
+            <input type="number" id="num-concurso" placeholder="Nº Concurso">
+            <button class="btn-mini" onclick="buscarSorteio()">Buscar</button>
         </div>
-        <strong>2. Escolha as fotos da galeria:</strong>
+        <div id="info-sorteio">Buscando último resultado...</div>
+        <div class="dezenas">
+            <input type="number" id="n1" min="1" max="60" onchange="recalcularTudo()">
+            <input type="number" id="n2" min="1" max="60" onchange="recalcularTudo()">
+            <input type="number" id="n3" min="1" max="60" onchange="recalcularTudo()">
+            <input type="number" id="n4" min="1" max="60" onchange="recalcularTudo()">
+            <input type="number" id="n5" min="1" max="60" onchange="recalcularTudo()">
+            <input type="number" id="n6" min="1" max="60" onchange="recalcularTudo()">
+        </div>
+
+        <strong>2. Selecione as 7 fotos da galeria:</strong>
         <input type="file" id="fotos" accept="image/*" multiple style="margin: 12px 0; width: 100%;">
-        <button onclick="conferir()">Conferir Bilhetes Agora</button>
+        <button class="btn-principal" onclick="conferir()">Conferir Bilhetes Agora</button>
         <div id="status"></div>
     </div>
     <div id="resultados"></div>
 
     <script>
-        function tratarFoto(file) {
+        // Carrega o leitor de imagens sem risco de link cortado
+        const scriptOCR = document.createElement('script');
+        scriptOCR.src = ['https:/', 'cdn.jsdelivr.net', 'npm', 'tesseract.js@5', 'dist', 'tesseract.min.js'].join('/');
+        document.head.appendChild(scriptOCR);
+
+        async function buscarSorteio() {
+            const info = document.getElementById('info-sorteio');
+            const conc = document.getElementById('num-concurso').value.trim();
+            info.innerText = 'Buscando resultado oficial...';
+
+            const url1 = ['https:/', 'api.guidi.dev.br', 'loteria', 'megasena', conc || 'ultimo'].join('/');
+            const url2 = ['https:/', 'loteriascaixa-api.herokuapp.com', 'api', 'megasena', conc || 'latest'].join('/');
+
+            try {
+                let resp = await fetch(url1);
+                if (!resp.ok) resp = await fetch(url2);
+                const dados = await resp.json();
+
+                const numero = dados.numero || dados.concurso;
+                const data = dados.dataApuracao || dados.data || '';
+                const dezenas = dados.listaDezenas || dados.dezenas;
+
+                document.getElementById('num-concurso').value = numero;
+                info.innerText = `Concurso ${numero} (${data})`;
+                dezenas.slice(0, 6).forEach((d, i) => {
+                    document.getElementById('n' + (i + 1)).value = Number(d);
+                });
+                recalcularTudo();
+            } catch (e) {
+                info.innerText = 'Sem conexão com a loteria. Digite os 6 números acima.';
+            }
+        }
+
+        window.onload = () => buscarSorteio();
+
+        // Filtro inteligente: usa canal vermelho (apaga marca d'água azul) e ajusta luz automática
+        function prepararFoto(file) {
             return new Promise((resolve) => {
                 const img = new Image();
                 img.onload = () => {
                     const canvas = document.createElement('canvas');
                     const ctx = canvas.getContext('2d');
-                    canvas.width = img.width;
-                    canvas.height = img.height;
-                    ctx.drawImage(img, 0, 0);
+                    const escala = Math.min(1, 1400 / Math.max(img.width, img.height));
+                    canvas.width = Math.round(img.width * escala);
+                    canvas.height = Math.round(img.height * escala);
+                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
                     const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
                     const d = imgData.data;
+
+                    // Descobre o ponto mais escuro e o mais claro da foto para compensar sombras
+                    let min = 255, max = 0;
                     for (let i = 0; i < d.length; i += 4) {
-                        const cinza = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                        const cor = cinza < 135 ? 0 : 255;
+                        const r = d[i]; // Canal vermelho ignora o azul claro do papel
+                        if (r < min) min = r;
+                        if (r > max) max = r;
+                    }
+                    const corte = min + (max - min) * 0.52;
+
+                    for (let i = 0; i < d.length; i += 4) {
+                        const cor = d[i] < corte ? 0 : 255;
                         d[i] = d[i + 1] = d[i + 2] = cor;
                     }
                     ctx.putImageData(imgData, 0, 0);
@@ -61,45 +119,72 @@
             });
         }
 
-        async function conferir() {
+        function extrairJogos(texto) {
+            const jogos = [];
+            const linhas = texto.toUpperCase().split('\n');
+            for (let linha of linhas) {
+                // Corrige letras que o leitor confunde com números
+                let limpa = linha
+                    .replace(/^[A-J]\s+/, '')
+                    .replace(/[OQ]/g, '0')
+                    .replace(/[IL|]/g, '1')
+                    .replace(/Z/g, '2')
+                    .replace(/S/g, '5')
+                    .replace(/B/g, '8')
+                    .replace(/[^0-9\s]/g, ' ');
+
+                const pares = limpa.match(/\b\d{2}\b/g);
+                if (pares && pares.length >= 6) {
+                    const seis = pares.slice(0, 6).map(Number);
+                    // Aceita a linha se pelo menos 5 números estiverem entre 01 e 60
+                    const validos = seis.filter(n => n >= 1 && n <= 60);
+                    if (validos.length >= 5) jogos.push(seis);
+                }
+            }
+            return jogos;
+        }
+
+        function criarLinhaHTML(dezenas) {
+            const div = document.createElement('div');
+            div.className = 'linha-jogo';
+            dezenas.forEach(num => {
+                const inp = document.createElement('input');
+                inp.type = 'number';
+                inp.className = 'num-lido';
+                inp.value = num < 10 ? '0' + num : num;
+                inp.onchange = recalcularTudo;
+                div.appendChild(inp);
+            });
+            const span = document.createElement('span');
+            span.className = 'contagem';
+            span.style.marginLeft = '6px';
+            div.appendChild(span);
+            return div;
+        }
+
+        function recalcularTudo() {
             const sorteados = [1,2,3,4,5,6].map(i => Number(document.getElementById('n'+i).value)).filter(n => n >= 1 && n <= 60);
-            if (sorteados.length !== 6) return alert("Preencha os 6 números sorteados (01 a 60).");
-            
+            document.querySelectorAll('.linha-jogo').forEach(linha => {
+                let acertos = 0;
+                linha.querySelectorAll('.num-lido').forEach(inp => {
+                    const val = Number(inp.value);
+                    const ok = sorteados.includes(val);
+                    inp.classList.toggle('acerto', ok);
+                    if (ok) acertos++;
+                });
+                const span = linha.querySelector('.contagem');
+                const textoPremio = acertos >= 4 ? ` <strong class="premio">PREMIADO (${acertos})!</strong>` : ` <strong>${acertos} acerto(s)</strong>`;
+                span.innerHTML = `—${textoPremio}`;
+            });
+        }
+
+        async function conferir() {
+            if (!window.Tesseract) return alert("Aguarde 2 segundos o leitor carregar e toque novamente.");
             const fotos = document.getElementById('fotos').files;
-            if (!fotos.length) return alert("Selecione pelo menos uma foto.");
+            if (!fotos.length) return alert("Selecione as fotos dos bilhetes.");
 
             const status = document.getElementById('status');
             const res = document.getElementById('resultados');
             res.innerHTML = '';
-            const regex = /(?:[A-J]\s*)?(\d{2})\s+(\d{2})\s+(\d{2})\s+(\d{2})\s+(\d{2})\s+(\d{2})/g;
 
             for (let i = 0; i < fotos.length; i++) {
-                status.innerText = `Lendo foto ${i + 1} de ${fotos.length}...`;
-                const imgLimpa = await tratarFoto(fotos[i]);
-                const { data: { text } } = await Tesseract.recognize(imgLimpa, 'por');
-
-                const div = document.createElement('div');
-                div.className = 'card bilhete';
-                div.innerHTML = `<strong>Bilhete ${i + 1}</strong><br><br>`;
-
-                let achou = false, m;
-                const limpo = text.toUpperCase().replace(/[^A-J0-9\s\n]/g, ' ');
-                while ((m = regex.exec(limpo)) !== null) {
-                    achou = true;
-                    const nums = [m[1], m[2], m[3], m[4], m[5], m[6]].map(Number);
-                    let acertos = 0, bolas = '';
-                    nums.forEach(n => {
-                        const ok = sorteados.includes(n);
-                        if (ok) acertos++;
-                        bolas += `<span class="bola ${ok ? 'acerto' : ''}">${n < 10 ? '0'+n : n}</span>`;
-                    });
-                    div.innerHTML += `<div style="margin-bottom:8px;">${bolas} — <strong>${acertos} acerto(s)</strong></div>`;
-                }
-                if (!achou) div.innerHTML += `<span style="color:#c0392b;">Não consegui ler. Tire a foto mais reta e clara.</span>`;
-                res.appendChild(div);
-            }
-            status.innerText = "Pronto!";
-        }
-    </script>
-</body>
-</html>
